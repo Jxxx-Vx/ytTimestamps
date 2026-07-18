@@ -143,7 +143,8 @@ markup.
    scrubbing is unaffected. Markers re-render on the video's `durationchange`
    event (covers ads swapping the duration and late metadata). Tracks with
    `t > duration` get no marker. If duration is `NaN`/`Infinity` (live streams),
-   markers are skipped entirely.
+   markers are skipped entirely. The marker container is hidden while the player
+   root has the `ad-showing` class (the bar reflects the ad, not the set).
 2. **Now-playing label** — a span appended after the player's time display
    (`.ytp-time-display`): `• <label>` of the current track (last track with
    `t <= currentTime`; linear scan, lists are small). Updated on the video's
@@ -177,7 +178,7 @@ markup.
 | Comment has < 2 parseable timestamps | No button shown |
 | Timestamp beyond video duration | Row shown in panel, no seekbar marker |
 | Live stream (no finite duration) | No markers; panel and now-playing still work if imported |
-| Ad playing | Marker positions refresh on `durationchange`; now-playing hidden during `ad-showing` |
+| Ad playing | Markers and now-playing hidden during `ad-showing`; markers re-render on `durationchange` after the ad |
 | Comment DOM node recycled by YouTube | Signature mismatch triggers re-evaluation |
 | YouTube markup changes | Selectors centralized per file; single-point fix |
 | Video already has native chapters | Extension stays passive unless the user clicks import (their choice) |
