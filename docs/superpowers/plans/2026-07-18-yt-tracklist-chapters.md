@@ -153,7 +153,7 @@ test('attaches to globalThis.YTT with the same function', () => {
 
 - [ ] **Step 3: Run tests to verify they fail**
 
-Run: `node --test tests/`
+Run: `node --test`
 Expected: FAIL — `Cannot find module '../parser.js'`.
 
 - [ ] **Step 4: Write the parser**
@@ -251,7 +251,7 @@ Create `parser.js`:
 
 - [ ] **Step 5: Run tests to verify they pass**
 
-Run: `node --test tests/`
+Run: `node --test`
 Expected: all 17 tests PASS.
 
 - [ ] **Step 6: Commit**
@@ -347,7 +347,7 @@ test('malformed stored record yields null', async () => {
 
 - [ ] **Step 2: Run tests to verify the new ones fail**
 
-Run: `node --test tests/`
+Run: `node --test`
 Expected: parser tests PASS; storage tests FAIL — `Cannot find module '../storage.js'`.
 
 - [ ] **Step 3: Write storage.js**
@@ -398,7 +398,7 @@ Create `storage.js`:
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `node --test tests/`
+Run: `node --test`
 Expected: all parser + storage tests PASS (22 total).
 
 - [ ] **Step 5: Create the manifest and stub files (loadable skeleton)**
@@ -781,7 +781,7 @@ Replace the entire contents of `styles.css` with:
 
 Run: `node --check renderer.js`
 Expected: no output (exit 0).
-Run: `node --test tests/`
+Run: `node --test`
 Expected: all tests still PASS (renderer has no unit tests — it is DOM-bound and verified end-to-end in Task 6).
 
 - [ ] **Step 4: Commit**
@@ -941,7 +941,7 @@ Append to the end of `styles.css`:
 
 Run: `node --check comments.js`
 Expected: no output (exit 0).
-Run: `node --test tests/`
+Run: `node --test`
 Expected: all tests still PASS.
 
 - [ ] **Step 4: Commit**
@@ -1017,7 +1017,7 @@ Replace the entire contents of `content.js` with:
 
 Run: `node --check content.js`
 Expected: no output (exit 0).
-Run: `node --test tests/`
+Run: `node --test`
 Expected: all tests PASS.
 
 - [ ] **Step 3: Commit**
@@ -1063,7 +1063,7 @@ On a music set video that has a tracklist comment (any DJ set; tracklist comment
 
 - [ ] **Step 3: Fix anything that failed**
 
-For each failure: diagnose (see `superpowers:systematic-debugging`), fix, re-run `node --test tests/` plus the failed checklist item, and commit the fix separately:
+For each failure: diagnose (see `superpowers:systematic-debugging`), fix, re-run `node --test` plus the failed checklist item, and commit the fix separately:
 
 ```bash
 git add <changed files>
