@@ -205,6 +205,51 @@ markup.
   5. Import a different comment → replaces. ✕ → clears, survives refresh.
   6. Theater and fullscreen modes → markers/label still correct.
 
+## v1.1 — True native chapters (approved 2026-07-18)
+
+After using v1, the user asked for YouTube's native chapter look instead of the
+overlay ticks, plus readable long titles. Approved design:
+
+- **Page-world injection.** A new `page.js` content script runs in the MAIN
+  world at `document_start` (MV3 `"world": "MAIN"`). It (a) traps
+  `window.ytInitialPlayerResponse` with a property accessor so the initial
+  player data is patched before the player boots, and (b) wraps `window.fetch`
+  to patch `/youtubei/v1/player` JSON responses on SPA navigations. Patching
+  splices a `DESCRIPTION_CHAPTERS` entry into
+  `playerOverlays.playerOverlayRenderer.decoratedPlayerBarRenderer
+  .decoratedPlayerBarRenderer.playerBar.multiMarkersPlayerBarRenderer
+  .markersMap` (creating missing levels), replaces any existing
+  `DESCRIPTION_CHAPTERS`/`AUTO_CHAPTERS` entries, and keeps `HEATSEEKER`
+  (heatmap). Chapters are `{ chapterRenderer: { title: { simpleText },
+  timeRangeStartMillis } }`; if the first track starts after 0:00 an `Intro`
+  chapter at 0 is prepended (YouTube's own chapter rule).
+- **Synchronous data via localStorage mirror.** `chrome.storage` remains the
+  source of truth; `saveTracklist` also writes a mirror to
+  `localStorage["ytt:native:<videoId>"]`, `clearTracklist` removes it, and
+  boot re-syncs it. The MAIN-world script reads the mirror synchronously —
+  no async race at `document_start`, no cross-world messaging for data.
+- **Import applies immediately** by asking the player to reload its data in
+  place: the isolated world posts `{type:"YTT_RELOAD_PLAYER", videoId,
+  startSeconds}` via `window.postMessage`; `page.js` calls
+  `#movie_player.loadVideoById({videoId, startSeconds})`. One short buffering
+  blip per import (may resume playing); afterwards chapters are fully native
+  (segmented bar, hover zoom, native tooltip and chapter title). Clear posts
+  the same reload after removing the mirror so native chapters disappear.
+- **Overlay demoted to auto-fallback.** After boot/import, if native chapters
+  have not materialized within ~2.5 s (no `.ytp-chapter-title-content` text
+  and no populated `.ytp-chapters-container`), the v1 overlay renders instead
+  — with markers restyled from white ticks to native-style dark gap notches.
+  The sidebar tracklist panel always renders (renderer gains a `playerUi`
+  flag so the panel can render without markers/label).
+- **Title readability:** panel rows get `title` hover tooltips with the full
+  label; when native chapters are active the extension sets
+  `data-ytt-native` on `<html>` and relaxes YouTube's chapter-title ellipsis
+  cap to `max-width: 40vw` under that attribute (so other videos are
+  unaffected).
+- **Risk, accepted by user:** relies on undocumented YouTube internals and can
+  silently break on YouTube updates; the auto-fallback bounds the damage to
+  "overlay look returns".
+
 ## Out of scope (future ideas)
 
 - Inline editing of imported tracklists
