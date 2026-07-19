@@ -18,11 +18,18 @@
     return new URLSearchParams(location.search).get('v');
   }
 
-  function nativeChaptersActive() {
-    const title = document.querySelector('#movie_player .ytp-chapter-title-content');
-    if (title && title.textContent.trim()) return true;
+  // True only when OUR chapters render natively. The chapter-title element is
+  // not enough by itself: YouTube's auto key-moments put "In this video" in
+  // the same element, so the title must match one of the injected labels.
+  function nativeChaptersActive(tracks) {
     const container = document.querySelector('#movie_player .ytp-chapters-container');
-    return !!(container && container.children.length > 1);
+    if (container && container.children.length > 1) return true;
+    const title = document.querySelector('#movie_player .ytp-chapter-title-content');
+    if (!title) return false;
+    const text = title.textContent.trim();
+    if (!text) return false;
+    if (text === 'Intro') return true; // our prepended intro chapter
+    return tracks.some((track) => track.label === text);
   }
 
   // Ask page.js for an in-place player-data reload so injected chapters
@@ -49,18 +56,21 @@
     nativeCheckTimer = setTimeout(() => {
       nativeCheckTimer = null;
       if (currentVideoId() !== videoId) return;
-      if (nativeChaptersActive()) {
+      if (nativeChaptersActive(tracks)) {
+        console.info('[YTT] native chapters active for', videoId);
         document.documentElement.setAttribute(NATIVE_ATTR, '');
         return;
       }
       if (!alreadyNudged) {
         // Boot data may have bypassed the document_start trap — one in-place
         // reload routes it through the fetch patch, then re-check.
+        console.info('[YTT] native chapters not detected — nudging player reload for', videoId);
         requestPlayerReload(videoId);
         scheduleNativeCheck(videoId, tracks, true);
         return;
       }
       // Injection didn't take (YouTube change?) — fall back to the overlay
+      console.info('[YTT] native injection failed — rendering overlay fallback for', videoId);
       document.documentElement.removeAttribute(NATIVE_ATTR);
       YTT.renderChapters(tracks, { onClear: () => onClear(videoId), playerUi: true });
     }, NATIVE_CHECK_DELAY_MS);

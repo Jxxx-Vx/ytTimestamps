@@ -65,7 +65,9 @@
   function patchResponse(response) {
     const videoId = response && response.videoDetails && response.videoDetails.videoId;
     const tracks = mirroredTracks(videoId);
-    return tracks ? spliceChapters(response, tracks) : false;
+    const changed = tracks ? spliceChapters(response, tracks) : false;
+    if (changed) console.info('[YTT] injected', tracks.length, 'chapters into player data for', videoId);
+    return changed;
   }
 
   // Initial page load: the player reads window.ytInitialPlayerResponse from an
