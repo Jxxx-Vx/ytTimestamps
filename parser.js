@@ -58,8 +58,11 @@
       if (!ts) continue;
       let start = ts.index;
       let end = ts.index + ts.length;
-      // "[0:00]" / "(3:45)": strip the wrapping pair with the timestamp
-      if (line[start - 1] && WRAP_PAIRS[line[start - 1]] === line[end]) {
+      // "[0:00]" / "(3:45)": strip the wrapping pair with the timestamp.
+      // wrapClose is undefined at start-of-line or for non-wrap chars, which
+      // also keeps an end-of-line timestamp from matching undefined===undefined.
+      const wrapClose = WRAP_PAIRS[line[start - 1]];
+      if (wrapClose && wrapClose === line[end]) {
         start--;
         end++;
       }

@@ -53,6 +53,11 @@ test('brackets wrapping the timestamp are stripped with it', () => {
   assert.deepEqual(tracks.map((x) => x.label), ['Intro', 'Song A']);
 });
 
+test('character glued to a line-final timestamp is not eaten', () => {
+  const tracks = parseTracklist('Song (Live)3:45\n0:00 Intro');
+  assert.deepEqual(tracks.map((x) => x.label), ['Intro', 'Song (Live)']);
+});
+
 test('time ranges use the start time and drop the end time', () => {
   const tracks = parseTracklist('3:45 - 5:00 Song A\n5:00 – 7:30 Song B');
   assert.deepEqual(tracks, [
