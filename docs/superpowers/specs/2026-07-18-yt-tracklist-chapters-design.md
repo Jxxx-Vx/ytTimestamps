@@ -235,10 +235,13 @@ overlay ticks, plus readable long titles. Approved design:
   blip per import (may resume playing); afterwards chapters are fully native
   (segmented bar, hover zoom, native tooltip and chapter title). Clear posts
   the same reload after removing the mirror so native chapters disappear.
-- **Overlay demoted to auto-fallback.** After boot/import, if native chapters
-  have not materialized within ~2.5 s (no `.ytp-chapter-title-content` text
-  and no populated `.ytp-chapters-container`), the v1 overlay renders instead
-  — with markers restyled from white ticks to native-style dark gap notches.
+- **Overlay demoted to auto-fallback, driven by a watchdog.** A 3 s interval
+  watchdog continuously verifies our chapters are rendering natively —
+  one-shot detection is insufficient because YouTube's deferred data updates
+  (key-moments/metadata refresh) can wipe injected chapters after load. When
+  native is missing the watchdog spends one reload nudge, then renders the
+  v1 overlay — markers restyled from white ticks to native-style dark gap
+  notches; if native later returns, the overlay yields back to panel-only.
   The sidebar tracklist panel always renders (renderer gains a `playerUi`
   flag so the panel can render without markers/label).
 - **Title readability:** panel rows get `title` hover tooltips with the full

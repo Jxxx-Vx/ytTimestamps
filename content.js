@@ -2,6 +2,8 @@
 // YouTube's SPA navigation event. Native chapters (injected by page.js from
 // the localStorage mirror) own the seekbar and chapter title when they
 // materialize; the v1 overlay renders as automatic fallback when they don't.
+// A watchdog keeps watching: YouTube's deferred data updates can wipe the
+// injected chapters after our first check, so detection must be continuous.
 (function () {
   'use strict';
 
@@ -9,9 +11,11 @@
   const NAV_EVENT = 'yt-navigate-finish';
   const RELOAD_MSG = 'YTT_RELOAD_PLAYER';
   const NATIVE_ATTR = 'data-ytt-native';
-  const NATIVE_CHECK_DELAY_MS = 2500;
+  const WATCHDOG_INTERVAL_MS = 3000;
 
-  let nativeCheckTimer = null;
+  let watchdogTimer = null;
+  let mode = 'none'; // 'none' | 'panel' (native owns the player) | 'full' (overlay fallback)
+  let nudgesLeft = 0;
 
   function currentVideoId() {
     if (location.pathname !== '/watch') return null;
@@ -40,46 +44,59 @@
     window.postMessage({ type: RELOAD_MSG, videoId, startSeconds }, location.origin);
   }
 
-  function cancelNativeCheck() {
-    if (nativeCheckTimer) clearTimeout(nativeCheckTimer);
-    nativeCheckTimer = null;
+  function stopWatchdog() {
+    if (watchdogTimer) clearInterval(watchdogTimer);
+    watchdogTimer = null;
+    mode = 'none';
   }
 
   function renderFor(videoId, tracks, alreadyNudged) {
-    // Panel immediately; seekbar/title stay native unless the check fails
+    // Panel immediately; the watchdog decides whether the player UI stays
+    // native or needs the overlay.
     YTT.renderChapters(tracks, { onClear: () => onClear(videoId), playerUi: false });
-    scheduleNativeCheck(videoId, tracks, !!alreadyNudged);
+    mode = 'panel';
+    nudgesLeft = alreadyNudged ? 0 : 1;
+    startWatchdog(videoId, tracks);
   }
 
-  function scheduleNativeCheck(videoId, tracks, alreadyNudged) {
-    cancelNativeCheck();
-    nativeCheckTimer = setTimeout(() => {
-      nativeCheckTimer = null;
-      if (currentVideoId() !== videoId) return;
+  function startWatchdog(videoId, tracks) {
+    if (watchdogTimer) clearInterval(watchdogTimer);
+    watchdogTimer = setInterval(() => {
+      if (currentVideoId() !== videoId) {
+        stopWatchdog();
+        return;
+      }
       if (nativeChaptersActive(tracks)) {
-        console.info('[YTT] native chapters active for', videoId);
         document.documentElement.setAttribute(NATIVE_ATTR, '');
+        if (mode === 'full') {
+          // Native (re)appeared — drop the overlay, keep the panel
+          console.info('[YTT] native chapters returned — removing overlay for', videoId);
+          YTT.renderChapters(tracks, { onClear: () => onClear(videoId), playerUi: false });
+          mode = 'panel';
+        }
         return;
       }
-      if (!alreadyNudged) {
-        // Boot data may have bypassed the document_start trap — one in-place
-        // reload routes it through the fetch patch, then re-check.
-        console.info('[YTT] native chapters not detected — nudging player reload for', videoId);
-        requestPlayerReload(videoId);
-        scheduleNativeCheck(videoId, tracks, true);
-        return;
-      }
-      // Injection didn't take (YouTube change?) — fall back to the overlay
-      console.info('[YTT] native injection failed — rendering overlay fallback for', videoId);
       document.documentElement.removeAttribute(NATIVE_ATTR);
-      YTT.renderChapters(tracks, { onClear: () => onClear(videoId), playerUi: true });
-    }, NATIVE_CHECK_DELAY_MS);
+      if (nudgesLeft > 0) {
+        // Data may have bypassed the trap, or a deferred YouTube update wiped
+        // it — one in-place reload routes it through the fetch patch.
+        nudgesLeft--;
+        console.info('[YTT] native chapters missing — nudging player reload for', videoId);
+        requestPlayerReload(videoId);
+        return;
+      }
+      if (mode !== 'full') {
+        console.info('[YTT] native chapters missing — rendering overlay fallback for', videoId);
+        YTT.renderChapters(tracks, { onClear: () => onClear(videoId), playerUi: true });
+        mode = 'full';
+      }
+    }, WATCHDOG_INTERVAL_MS);
   }
 
   async function onClear(videoId) {
     await YTT.clearTracklist(videoId);
     YTT.teardownChapters();
-    cancelNativeCheck();
+    stopWatchdog();
     document.documentElement.removeAttribute(NATIVE_ATTR);
     requestPlayerReload(videoId); // drops the injected native chapters
   }
@@ -87,7 +104,7 @@
   async function boot() {
     YTT.teardownChapters();
     YTT.stopCommentWatcher();
-    cancelNativeCheck();
+    stopWatchdog();
     document.documentElement.removeAttribute(NATIVE_ATTR);
 
     const videoId = currentVideoId();
