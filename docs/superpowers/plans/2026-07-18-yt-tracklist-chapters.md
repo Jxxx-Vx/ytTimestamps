@@ -101,6 +101,11 @@ test('brackets wrapping the timestamp are stripped with it', () => {
   assert.deepEqual(tracks.map((x) => x.label), ['Intro', 'Song A']);
 });
 
+test('character glued to a line-final timestamp is not eaten', () => {
+  const tracks = parseTracklist('Song (Live)3:45\n0:00 Intro');
+  assert.deepEqual(tracks.map((x) => x.label), ['Intro', 'Song (Live)']);
+});
+
 test('time ranges use the start time and drop the end time', () => {
   const tracks = parseTracklist('3:45 - 5:00 Song A\n5:00 – 7:30 Song B');
   assert.deepEqual(tracks, [
@@ -221,8 +226,11 @@ Create `parser.js`:
       if (!ts) continue;
       let start = ts.index;
       let end = ts.index + ts.length;
-      // "[0:00]" / "(3:45)": strip the wrapping pair with the timestamp
-      if (line[start - 1] && WRAP_PAIRS[line[start - 1]] === line[end]) {
+      // "[0:00]" / "(3:45)": strip the wrapping pair with the timestamp.
+      // wrapClose is undefined at start-of-line or for non-wrap chars, which
+      // also keeps an end-of-line timestamp from matching undefined===undefined.
+      const wrapClose = WRAP_PAIRS[line[start - 1]];
+      if (wrapClose && wrapClose === line[end]) {
         start--;
         end++;
       }
@@ -252,7 +260,7 @@ Create `parser.js`:
 - [ ] **Step 5: Run tests to verify they pass**
 
 Run: `node --test`
-Expected: all 17 tests PASS.
+Expected: all 18 tests PASS.
 
 - [ ] **Step 6: Commit**
 
@@ -399,7 +407,7 @@ Create `storage.js`:
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `node --test`
-Expected: all parser + storage tests PASS (22 total).
+Expected: all parser + storage tests PASS (23 total).
 
 - [ ] **Step 5: Create the manifest and stub files (loadable skeleton)**
 
