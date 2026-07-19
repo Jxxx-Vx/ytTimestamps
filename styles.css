@@ -24,7 +24,7 @@
 /* --- Now-playing label (player chrome is always dark) --- */
 .ytt-now-playing {
   display: inline-block;
-  max-width: 240px;
+  max-width: 35vw;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -151,4 +151,19 @@ html[dark] .ytt-import-btn:hover {
    it cannot crowd the right-hand controls on narrow players. */
 html[data-ytt-native] .ytp-chapter-title-content {
   max-width: 40vw !important;
+}
+
+/* --- Fallback hover title (inside YouTube's seek-preview tooltip) --- */
+.ytt-hover-title {
+  display: block;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #eee;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  margin-bottom: 2px;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
 }

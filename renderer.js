@@ -8,6 +8,9 @@
     video: 'video.html5-main-video',
     videoFallback: 'video',
     progressBar: '.ytp-progress-bar',
+    progressBarContainer: '.ytp-progress-bar-container',
+    tooltipTextWrapper: '.ytp-tooltip-text-wrapper',
+    tooltip: '.ytp-tooltip',
     timeDisplay: '.ytp-time-display',
     sidebarInner: '#secondary-inner',
     sidebar: '#secondary',
@@ -132,6 +135,35 @@
 
   // playerUi: false renders the sidebar panel only — used while native
   // chapters (injected by page.js) own the seekbar and chapter title.
+  // Fallback-mode hover title: mirrors native chapters by showing the hovered
+  // track's title inside YouTube's own seek-preview tooltip.
+  function attachHoverTitle(uiState, progressBar) {
+    const { player, video, tracks } = uiState;
+    const hoverZone = player.querySelector(SELECTORS.progressBarContainer) || progressBar;
+    const titleEl = document.createElement('span');
+    titleEl.className = 'ytt-hover-title';
+    const onMove = (event) => {
+      const duration = video.duration;
+      if (!Number.isFinite(duration) || duration <= 0) return;
+      if (player.classList.contains(AD_CLASS)) return;
+      const rect = progressBar.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const frac = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+      const index = currentTrackIndex(tracks, frac * duration);
+      if (index === -1) {
+        titleEl.remove();
+        return;
+      }
+      titleEl.textContent = tracks[index].label;
+      const host =
+        player.querySelector(SELECTORS.tooltipTextWrapper) || player.querySelector(SELECTORS.tooltip);
+      if (host && titleEl.parentElement !== host) host.prepend(titleEl);
+    };
+    hoverZone.addEventListener('mousemove', onMove);
+    uiState.cleanupFns.push(() => hoverZone.removeEventListener('mousemove', onMove));
+    uiState.nodes.push(titleEl);
+  }
+
   async function renderChapters(tracks, { onClear, playerUi = true }) {
     teardownChapters();
     const call = ++renderCall; // capture AFTER teardown's bump so it stays current
@@ -162,6 +194,7 @@
       progressBar.appendChild(uiState.markerContainer);
       uiState.nodes.push(uiState.markerContainer);
       renderMarkers(uiState);
+      attachHoverTitle(uiState, progressBar);
     }
 
     // 2. Now-playing label, right after the time display (fallback only)

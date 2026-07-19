@@ -245,7 +245,13 @@ overlay ticks, plus readable long titles. Approved design:
   label; when native chapters are active the extension sets
   `data-ytt-native` on `<html>` and relaxes YouTube's chapter-title ellipsis
   cap to `max-width: 40vw` under that attribute (so other videos are
-  unaffected).
+  unaffected). The fallback now-playing label is capped at `35vw`.
+- **Fallback hover title:** in overlay-fallback mode, hovering the seekbar
+  shows the hovered track's title inside YouTube's own seek-preview tooltip
+  (a `.ytt-hover-title` span prepended to `.ytp-tooltip-text-wrapper`),
+  mirroring what native chapters do. Detection of "native active" requires
+  the chapter title to match an injected label (or a segmented bar) —
+  YouTube's auto key-moments put "In this video" in the same element.
 - **Risk, accepted by user:** relies on undocumented YouTube internals and can
   silently break on YouTube updates; the auto-fallback bounds the damage to
   "overlay look returns".
