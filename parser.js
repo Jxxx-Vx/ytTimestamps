@@ -8,12 +8,15 @@
   const TIME_RE = /(?:(\d{1,2}):)?(\d{1,2}):(\d{2})/g;
   // "1." / "2)" / "03 -" style list numbering at the start of a label
   const LIST_PREFIX_RE = /^\s*\d{1,3}\s*[.)\-–—:]\s*/;
-  const LEADING_JUNK_RE = /^[\s\-–—|:.,)(\][>~•*]+/;
+  // Brackets/parens are not junk — they may open a label like "(Intro)"
+  const LEADING_JUNK_RE = /^[\s\-–—|:.,>~•*]+/;
   // Trailing: whitespace and dash/pipe/colon only — never parens/brackets,
   // so labels like "Song (feat. X)" survive.
   const TRAILING_JUNK_RE = /[\s\-–—|:]+$/;
   // "- 5:00" / "to 5:00" range tail immediately after the start timestamp
   const RANGE_RE = /^\s*(?:-|–|—|~|to)\s*(?:\d{1,2}:)?\d{1,2}:\d{2}/;
+  // Brackets/parens wrapping the timestamp itself: "[0:00]" / "(3:45)"
+  const WRAP_PAIRS = { '[': ']', '(': ')' };
 
   function toSeconds(h, m, s) {
     return (h ? Number(h) * 3600 : 0) + Number(m) * 60 + Number(s);
@@ -53,8 +56,15 @@
     for (const line of String(text || '').split(/\r?\n/)) {
       const ts = findTimestamp(line);
       if (!ts) continue;
-      const before = line.slice(0, ts.index);
-      const after = line.slice(ts.index + ts.length);
+      let start = ts.index;
+      let end = ts.index + ts.length;
+      // "[0:00]" / "(3:45)": strip the wrapping pair with the timestamp
+      if (line[start - 1] && WRAP_PAIRS[line[start - 1]] === line[end]) {
+        start--;
+        end++;
+      }
+      const before = line.slice(0, start);
+      const after = line.slice(end);
       entries.push({ t: ts.t, label: cleanLabel(before, after) });
     }
     entries.sort((a, b) => a.t - b.t);

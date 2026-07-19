@@ -43,6 +43,16 @@ test('parens inside labels survive', () => {
   assert.deepEqual(tracks.map((x) => x.label), ['Song (feat. X)', 'Other (VIP Mix)']);
 });
 
+test('labels that start with brackets or parens survive', () => {
+  const tracks = parseTracklist('0:00 (Intro)\n3:45 [Live] Song');
+  assert.deepEqual(tracks.map((x) => x.label), ['(Intro)', '[Live] Song']);
+});
+
+test('brackets wrapping the timestamp are stripped with it', () => {
+  const tracks = parseTracklist('[0:00] Intro\n(3:45) Song A');
+  assert.deepEqual(tracks.map((x) => x.label), ['Intro', 'Song A']);
+});
+
 test('time ranges use the start time and drop the end time', () => {
   const tracks = parseTracklist('3:45 - 5:00 Song A\n5:00 – 7:30 Song B');
   assert.deepEqual(tracks, [
@@ -86,4 +96,8 @@ test('empty and null-ish input returns empty array', () => {
 test('handles CRLF line endings', () => {
   const tracks = parseTracklist('0:00 Intro\r\n3:45 Song A');
   assert.equal(tracks.length, 2);
+});
+
+test('attaches to globalThis.YTT with the same function', () => {
+  assert.equal(globalThis.YTT.parseTracklist, parseTracklist);
 });
