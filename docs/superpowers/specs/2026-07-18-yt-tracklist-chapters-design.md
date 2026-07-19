@@ -99,11 +99,13 @@ Rules, applied per line of the input text:
    *begins* with a separator (`-`, `–`, `—`, `~`, `to`) followed immediately by
    another timestamp, strip that too (`3:45 - 5:00 Song` → start `3:45`, label
    `Song`).
-3. **Label:** whatever remains on the line. Strip leading list numbering
-   (`1.`, `2)`, `01 -`), leading bullet/separator characters
-   (whitespace and `-–—|:.,)(][>~•*`), and trailing whitespace plus trailing
-   `-–—|:` characters only (never trailing parens/brackets, so `(feat. X)`
-   survives). Collapse internal whitespace runs to single spaces.
+3. **Label:** whatever remains on the line. Brackets or parens that wrap the
+   timestamp itself (`[0:00]`, `(3:45)`) are stripped together with it. Then
+   strip leading list numbering (`1.`, `2)`, `01 -`), leading bullet/separator
+   characters (whitespace and `-–—|:.,>~•*` — never brackets/parens, so
+   `(Intro)` survives), and trailing whitespace plus trailing `-–—|:`
+   characters only (never trailing parens/brackets, so `(feat. X)` survives).
+   Collapse internal whitespace runs to single spaces.
 4. **Empty label** → `"(untitled)"` (keeps the time usable).
 5. Lines with no valid timestamp are ignored. The timestamp may sit anywhere in
    the line (`3:45 Song` and `Song 3:45` both work).
@@ -157,8 +159,11 @@ markup.
    Clicking a row sets `video.currentTime = t` (does not change play/pause
    state). The current track's row is highlighted, driven by the same
    `timeupdate` handler. ✕ calls `clearTracklist(videoId)` and tears down all
-   chapter UI. Styling uses YouTube's CSS variables (`--yt-spec-*`) with
-   fallbacks so light/dark themes both look right.
+   chapter UI. Styling prefers YouTube's CSS variables (`--yt-spec-*`) when
+   present, but current YouTube no longer defines them (verified live in
+   Task 6), so the literal light-theme fallbacks apply, plus explicit
+   `html[dark]` overrides — YouTube signals dark mode via a `dark`
+   attribute on `<html>`.
 
 ## Orchestration (`content.js`)
 

@@ -91,6 +91,21 @@ test('parens inside labels survive', () => {
   assert.deepEqual(tracks.map((x) => x.label), ['Song (feat. X)', 'Other (VIP Mix)']);
 });
 
+test('labels that start with brackets or parens survive', () => {
+  const tracks = parseTracklist('0:00 (Intro)\n3:45 [Live] Song');
+  assert.deepEqual(tracks.map((x) => x.label), ['(Intro)', '[Live] Song']);
+});
+
+test('brackets wrapping the timestamp are stripped with it', () => {
+  const tracks = parseTracklist('[0:00] Intro\n(3:45) Song A');
+  assert.deepEqual(tracks.map((x) => x.label), ['Intro', 'Song A']);
+});
+
+test('character glued to a line-final timestamp is not eaten', () => {
+  const tracks = parseTracklist('Song (Live)3:45\n0:00 Intro');
+  assert.deepEqual(tracks.map((x) => x.label), ['Intro', 'Song (Live)']);
+});
+
 test('time ranges use the start time and drop the end time', () => {
   const tracks = parseTracklist('3:45 - 5:00 Song A\n5:00 – 7:30 Song B');
   assert.deepEqual(tracks, [
@@ -135,11 +150,15 @@ test('handles CRLF line endings', () => {
   const tracks = parseTracklist('0:00 Intro\r\n3:45 Song A');
   assert.equal(tracks.length, 2);
 });
+
+test('attaches to globalThis.YTT with the same function', () => {
+  assert.equal(globalThis.YTT.parseTracklist, parseTracklist);
+});
 ```
 
 - [ ] **Step 3: Run tests to verify they fail**
 
-Run: `node --test tests/`
+Run: `node --test`
 Expected: FAIL — `Cannot find module '../parser.js'`.
 
 - [ ] **Step 4: Write the parser**
@@ -157,12 +176,15 @@ Create `parser.js`:
   const TIME_RE = /(?:(\d{1,2}):)?(\d{1,2}):(\d{2})/g;
   // "1." / "2)" / "03 -" style list numbering at the start of a label
   const LIST_PREFIX_RE = /^\s*\d{1,3}\s*[.)\-–—:]\s*/;
-  const LEADING_JUNK_RE = /^[\s\-–—|:.,)(\][>~•*]+/;
+  // Brackets/parens are not junk — they may open a label like "(Intro)"
+  const LEADING_JUNK_RE = /^[\s\-–—|:.,>~•*]+/;
   // Trailing: whitespace and dash/pipe/colon only — never parens/brackets,
   // so labels like "Song (feat. X)" survive.
   const TRAILING_JUNK_RE = /[\s\-–—|:]+$/;
   // "- 5:00" / "to 5:00" range tail immediately after the start timestamp
   const RANGE_RE = /^\s*(?:-|–|—|~|to)\s*(?:\d{1,2}:)?\d{1,2}:\d{2}/;
+  // Brackets/parens wrapping the timestamp itself: "[0:00]" / "(3:45)"
+  const WRAP_PAIRS = { '[': ']', '(': ')' };
 
   function toSeconds(h, m, s) {
     return (h ? Number(h) * 3600 : 0) + Number(m) * 60 + Number(s);
@@ -202,8 +224,18 @@ Create `parser.js`:
     for (const line of String(text || '').split(/\r?\n/)) {
       const ts = findTimestamp(line);
       if (!ts) continue;
-      const before = line.slice(0, ts.index);
-      const after = line.slice(ts.index + ts.length);
+      let start = ts.index;
+      let end = ts.index + ts.length;
+      // "[0:00]" / "(3:45)": strip the wrapping pair with the timestamp.
+      // wrapClose is undefined at start-of-line or for non-wrap chars, which
+      // also keeps an end-of-line timestamp from matching undefined===undefined.
+      const wrapClose = WRAP_PAIRS[line[start - 1]];
+      if (wrapClose && wrapClose === line[end]) {
+        start--;
+        end++;
+      }
+      const before = line.slice(0, start);
+      const after = line.slice(end);
       entries.push({ t: ts.t, label: cleanLabel(before, after) });
     }
     entries.sort((a, b) => a.t - b.t);
@@ -227,8 +259,8 @@ Create `parser.js`:
 
 - [ ] **Step 5: Run tests to verify they pass**
 
-Run: `node --test tests/`
-Expected: all 14 tests PASS.
+Run: `node --test`
+Expected: all 18 tests PASS.
 
 - [ ] **Step 6: Commit**
 
@@ -323,7 +355,7 @@ test('malformed stored record yields null', async () => {
 
 - [ ] **Step 2: Run tests to verify the new ones fail**
 
-Run: `node --test tests/`
+Run: `node --test`
 Expected: parser tests PASS; storage tests FAIL — `Cannot find module '../storage.js'`.
 
 - [ ] **Step 3: Write storage.js**
@@ -374,8 +406,8 @@ Create `storage.js`:
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `node --test tests/`
-Expected: all parser + storage tests PASS (19 total).
+Run: `node --test`
+Expected: all parser + storage tests PASS (23 total).
 
 - [ ] **Step 5: Create the manifest and stub files (loadable skeleton)**
 
@@ -455,6 +487,7 @@ Replace the entire contents of `renderer.js` with:
   const SELECTORS = {
     player: '#movie_player',
     video: 'video.html5-main-video',
+    videoFallback: 'video',
     progressBar: '.ytp-progress-bar',
     timeDisplay: '.ytp-time-display',
     sidebarInner: '#secondary-inner',
@@ -550,7 +583,7 @@ Replace the entire contents of `renderer.js` with:
     clearBtn.className = 'ytt-clear-btn';
     clearBtn.title = 'Remove this tracklist';
     clearBtn.textContent = '✕';
-    clearBtn.addEventListener('click', onClear);
+    clearBtn.addEventListener('click', () => onClear());
     header.append(title, clearBtn);
 
     const list = document.createElement('div');
@@ -578,12 +611,12 @@ Replace the entire contents of `renderer.js` with:
   }
 
   async function renderChapters(tracks, { onClear }) {
-    const call = ++renderCall;
     teardownChapters();
+    const call = ++renderCall; // capture AFTER teardown's bump so it stays current
     const player = await waitForElement(SELECTORS.player);
     if (call !== renderCall) return; // superseded by newer render/teardown
     if (!player) return;
-    const video = player.querySelector(SELECTORS.video) || player.querySelector('video');
+    const video = player.querySelector(SELECTORS.video) || player.querySelector(SELECTORS.videoFallback);
     const progressBar = player.querySelector(SELECTORS.progressBar);
     const timeDisplay = player.querySelector(SELECTORS.timeDisplay);
     const sidebar =
@@ -757,7 +790,7 @@ Replace the entire contents of `styles.css` with:
 
 Run: `node --check renderer.js`
 Expected: no output (exit 0).
-Run: `node --test tests/`
+Run: `node --test`
 Expected: all tests still PASS (renderer has no unit tests — it is DOM-bound and verified end-to-end in Task 6).
 
 - [ ] **Step 4: Commit**
@@ -832,13 +865,22 @@ Replace the entire contents of `comments.js` with:
     btn.className = BUTTON_CLASS;
     btn.textContent = '♪ Use as tracklist';
     btn.addEventListener('click', async () => {
+      btn.disabled = true; // sync, so a second click can't start a second import
       // Re-parse at click time: the node may have been recycled since injection
       const liveTextEl = commentEl.querySelector(SELECTORS.commentText);
       const tracks = YTT.parseTracklist(liveTextEl ? liveTextEl.textContent : '');
-      if (tracks.length < MIN_TRACKS || !importHandler) return;
-      await importHandler(tracks);
+      if (tracks.length < MIN_TRACKS || !importHandler) {
+        btn.disabled = false;
+        return;
+      }
+      try {
+        await importHandler(tracks);
+      } catch (err) {
+        console.warn('[YTT] tracklist import failed', err);
+        btn.disabled = false;
+        return;
+      }
       btn.textContent = '✓ Imported';
-      btn.disabled = true;
       setTimeout(() => {
         btn.textContent = '♪ Use as tracklist';
         btn.disabled = false;
@@ -857,9 +899,9 @@ Replace the entire contents of `comments.js` with:
   async function startCommentWatcher(onImport) {
     stopCommentWatcher();
     const token = ++watchToken;
-    importHandler = onImport;
     const commentsRoot = await YTT.waitForElement(SELECTORS.commentsRoot, 30000);
     if (token !== watchToken || !commentsRoot) return; // superseded or no comments UI
+    importHandler = onImport; // installed only once this watcher is current
     scan(commentsRoot);
     let scheduled = false;
     observer = new MutationObserver(() => {
@@ -867,7 +909,8 @@ Replace the entire contents of `comments.js` with:
       scheduled = true;
       setTimeout(() => {
         scheduled = false;
-        scan(commentsRoot); // signature check makes full re-scans cheap
+        // Token gate: a stop/restart may have landed while this was debounced
+        if (token === watchToken) scan(commentsRoot); // signature check makes re-scans cheap
       }, SCAN_DEBOUNCE_MS);
     });
     observer.observe(commentsRoot, { childList: true, subtree: true, characterData: true });
@@ -885,7 +928,7 @@ Replace the entire contents of `comments.js` with:
 })();
 ```
 
-Note the ordering inside `startCommentWatcher`: it calls `stopCommentWatcher()` **first**, then sets `importHandler` — do not reorder, or the new handler gets nulled.
+Note the ordering inside `startCommentWatcher`: `stopCommentWatcher()` runs first, and `importHandler` is installed only after the post-await token check — a superseded start never installs its handler, and clicks landing in the wait window are dropped rather than imported under the wrong video ID.
 
 - [ ] **Step 2: Append button styles to styles.css**
 
@@ -917,7 +960,7 @@ Append to the end of `styles.css`:
 
 Run: `node --check comments.js`
 Expected: no output (exit 0).
-Run: `node --test tests/`
+Run: `node --test`
 Expected: all tests still PASS.
 
 - [ ] **Step 4: Commit**
@@ -993,7 +1036,7 @@ Replace the entire contents of `content.js` with:
 
 Run: `node --check content.js`
 Expected: no output (exit 0).
-Run: `node --test tests/`
+Run: `node --test`
 Expected: all tests PASS.
 
 - [ ] **Step 3: Commit**
@@ -1039,7 +1082,7 @@ On a music set video that has a tracklist comment (any DJ set; tracklist comment
 
 - [ ] **Step 3: Fix anything that failed**
 
-For each failure: diagnose (see `superpowers:systematic-debugging`), fix, re-run `node --test tests/` plus the failed checklist item, and commit the fix separately:
+For each failure: diagnose (see `superpowers:systematic-debugging`), fix, re-run `node --test` plus the failed checklist item, and commit the fix separately:
 
 ```bash
 git add <changed files>
