@@ -487,6 +487,7 @@ Replace the entire contents of `renderer.js` with:
   const SELECTORS = {
     player: '#movie_player',
     video: 'video.html5-main-video',
+    videoFallback: 'video',
     progressBar: '.ytp-progress-bar',
     timeDisplay: '.ytp-time-display',
     sidebarInner: '#secondary-inner',
@@ -582,7 +583,7 @@ Replace the entire contents of `renderer.js` with:
     clearBtn.className = 'ytt-clear-btn';
     clearBtn.title = 'Remove this tracklist';
     clearBtn.textContent = '✕';
-    clearBtn.addEventListener('click', onClear);
+    clearBtn.addEventListener('click', () => onClear());
     header.append(title, clearBtn);
 
     const list = document.createElement('div');
@@ -610,12 +611,12 @@ Replace the entire contents of `renderer.js` with:
   }
 
   async function renderChapters(tracks, { onClear }) {
-    const call = ++renderCall;
     teardownChapters();
+    const call = ++renderCall; // capture AFTER teardown's bump so it stays current
     const player = await waitForElement(SELECTORS.player);
     if (call !== renderCall) return; // superseded by newer render/teardown
     if (!player) return;
-    const video = player.querySelector(SELECTORS.video) || player.querySelector('video');
+    const video = player.querySelector(SELECTORS.video) || player.querySelector(SELECTORS.videoFallback);
     const progressBar = player.querySelector(SELECTORS.progressBar);
     const timeDisplay = player.querySelector(SELECTORS.timeDisplay);
     const sidebar =
