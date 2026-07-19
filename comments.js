@@ -44,13 +44,22 @@
     btn.className = BUTTON_CLASS;
     btn.textContent = '♪ Use as tracklist';
     btn.addEventListener('click', async () => {
+      btn.disabled = true; // sync, so a second click can't start a second import
       // Re-parse at click time: the node may have been recycled since injection
       const liveTextEl = commentEl.querySelector(SELECTORS.commentText);
       const tracks = YTT.parseTracklist(liveTextEl ? liveTextEl.textContent : '');
-      if (tracks.length < MIN_TRACKS || !importHandler) return;
-      await importHandler(tracks);
+      if (tracks.length < MIN_TRACKS || !importHandler) {
+        btn.disabled = false;
+        return;
+      }
+      try {
+        await importHandler(tracks);
+      } catch (err) {
+        console.warn('[YTT] tracklist import failed', err);
+        btn.disabled = false;
+        return;
+      }
       btn.textContent = '✓ Imported';
-      btn.disabled = true;
       setTimeout(() => {
         btn.textContent = '♪ Use as tracklist';
         btn.disabled = false;
@@ -79,7 +88,8 @@
       scheduled = true;
       setTimeout(() => {
         scheduled = false;
-        scan(commentsRoot); // signature check makes full re-scans cheap
+        // Token gate: a stop/restart may have landed while this was debounced
+        if (token === watchToken) scan(commentsRoot); // signature check makes re-scans cheap
       }, SCAN_DEBOUNCE_MS);
     });
     observer.observe(commentsRoot, { childList: true, subtree: true, characterData: true });
