@@ -118,3 +118,29 @@
   cursor: default;
   opacity: 0.8;
 }
+
+/* --- Dark theme ---
+   YouTube no longer defines --yt-spec-* custom properties (verified live),
+   so the var() fallbacks above resolve to light-theme colors. YouTube marks
+   dark mode with a `dark` attribute on <html>; override the text/accent
+   colors that would otherwise be unreadable on a dark background. */
+html[dark] .ytt-panel-header,
+html[dark] .ytt-row,
+html[dark] .ytt-import-btn {
+  color: #f1f1f1;
+}
+html[dark] .ytt-clear-btn {
+  color: #aaaaaa;
+}
+html[dark] .ytt-row-time {
+  color: #3ea6ff;
+}
+html[dark] .ytt-row.ytt-current,
+html[dark] .ytt-import-btn {
+  background: rgba(255, 255, 255, 0.1);
+}
+html[dark] .ytt-row:hover,
+html[dark] .ytt-clear-btn:hover,
+html[dark] .ytt-import-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
