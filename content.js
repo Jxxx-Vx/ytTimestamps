@@ -38,20 +38,31 @@
     nativeCheckTimer = null;
   }
 
-  function renderFor(videoId, tracks) {
+  function renderFor(videoId, tracks, alreadyNudged) {
     // Panel immediately; seekbar/title stay native unless the check fails
     YTT.renderChapters(tracks, { onClear: () => onClear(videoId), playerUi: false });
+    scheduleNativeCheck(videoId, tracks, !!alreadyNudged);
+  }
+
+  function scheduleNativeCheck(videoId, tracks, alreadyNudged) {
     cancelNativeCheck();
     nativeCheckTimer = setTimeout(() => {
       nativeCheckTimer = null;
       if (currentVideoId() !== videoId) return;
       if (nativeChaptersActive()) {
         document.documentElement.setAttribute(NATIVE_ATTR, '');
-      } else {
-        // Injection didn't take (YouTube change?) — fall back to the overlay
-        document.documentElement.removeAttribute(NATIVE_ATTR);
-        YTT.renderChapters(tracks, { onClear: () => onClear(videoId), playerUi: true });
+        return;
       }
+      if (!alreadyNudged) {
+        // Boot data may have bypassed the document_start trap — one in-place
+        // reload routes it through the fetch patch, then re-check.
+        requestPlayerReload(videoId);
+        scheduleNativeCheck(videoId, tracks, true);
+        return;
+      }
+      // Injection didn't take (YouTube change?) — fall back to the overlay
+      document.documentElement.removeAttribute(NATIVE_ATTR);
+      YTT.renderChapters(tracks, { onClear: () => onClear(videoId), playerUi: true });
     }, NATIVE_CHECK_DELAY_MS);
   }
 
@@ -75,7 +86,7 @@
     YTT.startCommentWatcher(async (tracks) => {
       await YTT.saveTracklist(videoId, tracks); // also writes the mirror
       requestPlayerReload(videoId); // player refetch picks up the mirror
-      renderFor(videoId, tracks);
+      renderFor(videoId, tracks, true); // that reload was the one nudge
     });
 
     const saved = await YTT.getTracklist(videoId);
