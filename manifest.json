@@ -1,10 +1,16 @@
 {
   "manifest_version": 3,
   "name": "YouTube Tracklist Chapters",
-  "version": "0.1.0",
-  "description": "Import song tracklists from YouTube comments and show them as chapters on the player.",
+  "version": "0.2.0",
+  "description": "Import song tracklists from YouTube comments and show them as native chapters on the player.",
   "permissions": ["storage"],
   "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["page.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
     {
       "matches": ["https://www.youtube.com/*"],
       "js": ["parser.js", "storage.js", "renderer.js", "comments.js", "content.js"],
