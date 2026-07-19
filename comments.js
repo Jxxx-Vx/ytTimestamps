@@ -78,9 +78,9 @@
   async function startCommentWatcher(onImport) {
     stopCommentWatcher();
     const token = ++watchToken;
-    importHandler = onImport;
     const commentsRoot = await YTT.waitForElement(SELECTORS.commentsRoot, 30000);
     if (token !== watchToken || !commentsRoot) return; // superseded or no comments UI
+    importHandler = onImport; // installed only once this watcher is current
     scan(commentsRoot);
     let scheduled = false;
     observer = new MutationObserver(() => {
