@@ -159,8 +159,11 @@ markup.
    Clicking a row sets `video.currentTime = t` (does not change play/pause
    state). The current track's row is highlighted, driven by the same
    `timeupdate` handler. ✕ calls `clearTracklist(videoId)` and tears down all
-   chapter UI. Styling uses YouTube's CSS variables (`--yt-spec-*`) with
-   fallbacks so light/dark themes both look right.
+   chapter UI. Styling prefers YouTube's CSS variables (`--yt-spec-*`) when
+   present, but current YouTube no longer defines them (verified live in
+   Task 6), so the literal light-theme fallbacks apply, plus explicit
+   `html[dark]` overrides — YouTube signals dark mode via a `dark`
+   attribute on `<html>`.
 
 ## Orchestration (`content.js`)
 
