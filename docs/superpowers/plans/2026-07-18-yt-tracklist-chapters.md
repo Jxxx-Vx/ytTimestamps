@@ -899,9 +899,9 @@ Replace the entire contents of `comments.js` with:
   async function startCommentWatcher(onImport) {
     stopCommentWatcher();
     const token = ++watchToken;
-    importHandler = onImport;
     const commentsRoot = await YTT.waitForElement(SELECTORS.commentsRoot, 30000);
     if (token !== watchToken || !commentsRoot) return; // superseded or no comments UI
+    importHandler = onImport; // installed only once this watcher is current
     scan(commentsRoot);
     let scheduled = false;
     observer = new MutationObserver(() => {
@@ -928,7 +928,7 @@ Replace the entire contents of `comments.js` with:
 })();
 ```
 
-Note the ordering inside `startCommentWatcher`: it calls `stopCommentWatcher()` **first**, then sets `importHandler` — do not reorder, or the new handler gets nulled.
+Note the ordering inside `startCommentWatcher`: `stopCommentWatcher()` runs first, and `importHandler` is installed only after the post-await token check — a superseded start never installs its handler, and clicks landing in the wait window are dropped rather than imported under the wrong video ID.
 
 - [ ] **Step 2: Append button styles to styles.css**
 
