@@ -91,6 +91,16 @@ test('parens inside labels survive', () => {
   assert.deepEqual(tracks.map((x) => x.label), ['Song (feat. X)', 'Other (VIP Mix)']);
 });
 
+test('labels that start with brackets or parens survive', () => {
+  const tracks = parseTracklist('0:00 (Intro)\n3:45 [Live] Song');
+  assert.deepEqual(tracks.map((x) => x.label), ['(Intro)', '[Live] Song']);
+});
+
+test('brackets wrapping the timestamp are stripped with it', () => {
+  const tracks = parseTracklist('[0:00] Intro\n(3:45) Song A');
+  assert.deepEqual(tracks.map((x) => x.label), ['Intro', 'Song A']);
+});
+
 test('time ranges use the start time and drop the end time', () => {
   const tracks = parseTracklist('3:45 - 5:00 Song A\n5:00 – 7:30 Song B');
   assert.deepEqual(tracks, [
@@ -135,6 +145,10 @@ test('handles CRLF line endings', () => {
   const tracks = parseTracklist('0:00 Intro\r\n3:45 Song A');
   assert.equal(tracks.length, 2);
 });
+
+test('attaches to globalThis.YTT with the same function', () => {
+  assert.equal(globalThis.YTT.parseTracklist, parseTracklist);
+});
 ```
 
 - [ ] **Step 3: Run tests to verify they fail**
@@ -157,12 +171,15 @@ Create `parser.js`:
   const TIME_RE = /(?:(\d{1,2}):)?(\d{1,2}):(\d{2})/g;
   // "1." / "2)" / "03 -" style list numbering at the start of a label
   const LIST_PREFIX_RE = /^\s*\d{1,3}\s*[.)\-–—:]\s*/;
-  const LEADING_JUNK_RE = /^[\s\-–—|:.,)(\][>~•*]+/;
+  // Brackets/parens are not junk — they may open a label like "(Intro)"
+  const LEADING_JUNK_RE = /^[\s\-–—|:.,>~•*]+/;
   // Trailing: whitespace and dash/pipe/colon only — never parens/brackets,
   // so labels like "Song (feat. X)" survive.
   const TRAILING_JUNK_RE = /[\s\-–—|:]+$/;
   // "- 5:00" / "to 5:00" range tail immediately after the start timestamp
   const RANGE_RE = /^\s*(?:-|–|—|~|to)\s*(?:\d{1,2}:)?\d{1,2}:\d{2}/;
+  // Brackets/parens wrapping the timestamp itself: "[0:00]" / "(3:45)"
+  const WRAP_PAIRS = { '[': ']', '(': ')' };
 
   function toSeconds(h, m, s) {
     return (h ? Number(h) * 3600 : 0) + Number(m) * 60 + Number(s);
@@ -202,8 +219,15 @@ Create `parser.js`:
     for (const line of String(text || '').split(/\r?\n/)) {
       const ts = findTimestamp(line);
       if (!ts) continue;
-      const before = line.slice(0, ts.index);
-      const after = line.slice(ts.index + ts.length);
+      let start = ts.index;
+      let end = ts.index + ts.length;
+      // "[0:00]" / "(3:45)": strip the wrapping pair with the timestamp
+      if (line[start - 1] && WRAP_PAIRS[line[start - 1]] === line[end]) {
+        start--;
+        end++;
+      }
+      const before = line.slice(0, start);
+      const after = line.slice(end);
       entries.push({ t: ts.t, label: cleanLabel(before, after) });
     }
     entries.sort((a, b) => a.t - b.t);
@@ -228,7 +252,7 @@ Create `parser.js`:
 - [ ] **Step 5: Run tests to verify they pass**
 
 Run: `node --test tests/`
-Expected: all 14 tests PASS.
+Expected: all 17 tests PASS.
 
 - [ ] **Step 6: Commit**
 
@@ -375,7 +399,7 @@ Create `storage.js`:
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `node --test tests/`
-Expected: all parser + storage tests PASS (19 total).
+Expected: all parser + storage tests PASS (22 total).
 
 - [ ] **Step 5: Create the manifest and stub files (loadable skeleton)**
 
