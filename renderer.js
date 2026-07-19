@@ -110,6 +110,7 @@
     uiState.rows = uiState.tracks.map((track) => {
       const row = document.createElement('button');
       row.className = 'ytt-row';
+      row.title = track.label; // full title on hover for long names
       const time = document.createElement('span');
       time.className = 'ytt-row-time';
       time.textContent = formatTime(track.t);
@@ -129,7 +130,9 @@
     return panel;
   }
 
-  async function renderChapters(tracks, { onClear }) {
+  // playerUi: false renders the sidebar panel only — used while native
+  // chapters (injected by page.js) own the seekbar and chapter title.
+  async function renderChapters(tracks, { onClear, playerUi = true }) {
     teardownChapters();
     const call = ++renderCall; // capture AFTER teardown's bump so it stays current
     const player = await waitForElement(SELECTORS.player);
@@ -153,15 +156,17 @@
       cleanupFns: [],
     };
 
-    // 1. Seekbar markers
+    // 1. Seekbar markers (fallback only — skipped when native chapters render)
     uiState.markerContainer.className = 'ytt-markers';
-    progressBar.appendChild(uiState.markerContainer);
-    uiState.nodes.push(uiState.markerContainer);
-    renderMarkers(uiState);
+    if (playerUi) {
+      progressBar.appendChild(uiState.markerContainer);
+      uiState.nodes.push(uiState.markerContainer);
+      renderMarkers(uiState);
+    }
 
-    // 2. Now-playing label, right after the time display
+    // 2. Now-playing label, right after the time display (fallback only)
     uiState.nowPlayingEl.className = 'ytt-now-playing ytt-hidden';
-    if (timeDisplay) {
+    if (playerUi && timeDisplay) {
       timeDisplay.insertAdjacentElement('afterend', uiState.nowPlayingEl);
       uiState.nodes.push(uiState.nowPlayingEl);
     }

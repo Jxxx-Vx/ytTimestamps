@@ -1,34 +1,80 @@
 // Orchestrator: per-video boot/teardown, driven by initial load and
-// YouTube's SPA navigation event.
+// YouTube's SPA navigation event. Native chapters (injected by page.js from
+// the localStorage mirror) own the seekbar and chapter title when they
+// materialize; the v1 overlay renders as automatic fallback when they don't.
 (function () {
   'use strict';
 
   const YTT = globalThis.YTT;
   const NAV_EVENT = 'yt-navigate-finish';
+  const RELOAD_MSG = 'YTT_RELOAD_PLAYER';
+  const NATIVE_ATTR = 'data-ytt-native';
+  const NATIVE_CHECK_DELAY_MS = 2500;
+
+  let nativeCheckTimer = null;
 
   function currentVideoId() {
     if (location.pathname !== '/watch') return null;
     return new URLSearchParams(location.search).get('v');
   }
 
+  function nativeChaptersActive() {
+    const title = document.querySelector('#movie_player .ytp-chapter-title-content');
+    if (title && title.textContent.trim()) return true;
+    const container = document.querySelector('#movie_player .ytp-chapters-container');
+    return !!(container && container.children.length > 1);
+  }
+
+  // Ask page.js for an in-place player-data reload so injected chapters
+  // appear (after import) or disappear (after clear) without a navigation.
+  function requestPlayerReload(videoId) {
+    const video = document.querySelector('#movie_player video');
+    const startSeconds = video && Number.isFinite(video.currentTime) ? video.currentTime : 0;
+    window.postMessage({ type: RELOAD_MSG, videoId, startSeconds }, location.origin);
+  }
+
+  function cancelNativeCheck() {
+    if (nativeCheckTimer) clearTimeout(nativeCheckTimer);
+    nativeCheckTimer = null;
+  }
+
   function renderFor(videoId, tracks) {
-    YTT.renderChapters(tracks, {
-      onClear: async () => {
-        await YTT.clearTracklist(videoId);
-        YTT.teardownChapters();
-      },
-    });
+    // Panel immediately; seekbar/title stay native unless the check fails
+    YTT.renderChapters(tracks, { onClear: () => onClear(videoId), playerUi: false });
+    cancelNativeCheck();
+    nativeCheckTimer = setTimeout(() => {
+      nativeCheckTimer = null;
+      if (currentVideoId() !== videoId) return;
+      if (nativeChaptersActive()) {
+        document.documentElement.setAttribute(NATIVE_ATTR, '');
+      } else {
+        // Injection didn't take (YouTube change?) — fall back to the overlay
+        document.documentElement.removeAttribute(NATIVE_ATTR);
+        YTT.renderChapters(tracks, { onClear: () => onClear(videoId), playerUi: true });
+      }
+    }, NATIVE_CHECK_DELAY_MS);
+  }
+
+  async function onClear(videoId) {
+    await YTT.clearTracklist(videoId);
+    YTT.teardownChapters();
+    cancelNativeCheck();
+    document.documentElement.removeAttribute(NATIVE_ATTR);
+    requestPlayerReload(videoId); // drops the injected native chapters
   }
 
   async function boot() {
     YTT.teardownChapters();
     YTT.stopCommentWatcher();
+    cancelNativeCheck();
+    document.documentElement.removeAttribute(NATIVE_ATTR);
 
     const videoId = currentVideoId();
     if (!videoId) return; // not a watch page
 
     YTT.startCommentWatcher(async (tracks) => {
-      await YTT.saveTracklist(videoId, tracks);
+      await YTT.saveTracklist(videoId, tracks); // also writes the mirror
+      requestPlayerReload(videoId); // player refetch picks up the mirror
       renderFor(videoId, tracks);
     });
 

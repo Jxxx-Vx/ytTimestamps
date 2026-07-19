@@ -11,13 +11,14 @@
   pointer-events: none;
   z-index: 40;
 }
+/* Fallback markers mimic native chapter gaps: dark notches, not white ticks */
 .ytt-marker {
   position: absolute;
   top: 0;
   bottom: 0;
   width: 2px;
   margin-left: -1px;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(0, 0, 0, 0.65);
 }
 
 /* --- Now-playing label (player chrome is always dark) --- */
@@ -143,4 +144,11 @@ html[dark] .ytt-row:hover,
 html[dark] .ytt-clear-btn:hover,
 html[dark] .ytt-import-btn:hover {
   background: rgba(255, 255, 255, 0.2);
+}
+
+/* --- Native chapter title (set while injected native chapters are active) ---
+   Relax YouTube's ellipsis cap so long song titles are readable; bounded so
+   it cannot crowd the right-hand controls on narrow players. */
+html[data-ytt-native] .ytp-chapter-title-content {
+  max-width: 40vw !important;
 }
