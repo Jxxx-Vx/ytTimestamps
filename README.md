@@ -8,6 +8,14 @@ Long mixes often have no chapters, but someone in the comments has usually poste
 tracklist with timestamps. This extension turns that comment into real chapters on
 the player with one click.
 
+**1. Click "♪ Use as tracklist" on a comment that contains timestamps.**
+
+<img src="docs/images/comment.png" alt="A YouTube comment listing songs with timestamps, with a '♪ Use as tracklist' button underneath" width="600">
+
+**2. The tracklist appears beside the player, with the current song highlighted.**
+
+<img src="docs/images/panel.png" alt="The Tracklist panel listing each song's start time and title, with the current song highlighted" width="360">
+
 ## Features
 
 - **One-click import.** Any comment that contains a tracklist gets a
