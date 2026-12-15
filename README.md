@@ -16,6 +16,11 @@ the player with one click.
 
 <img src="docs/images/panel.png" alt="The Tracklist panel listing each song's start time and title, with the current song highlighted" width="360">
 
+**3. Each song appears as a section of the seekbar.** Hover over the bar to see
+which song plays at that point. The current song is named next to the time.
+
+<img src="docs/images/seekbar.jpg" alt="The YouTube seekbar split into sections, one per song, with a hover preview showing the song title at 12:41 and the current song named next to the time" width="700">
+
 ## Features
 
 - **One-click import.** Any comment that contains a tracklist gets a
